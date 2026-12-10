@@ -1,6 +1,11 @@
 {
   "redirects": [
     {
+      "source": "/hadong-jirisan-camping.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
       "source": "/(.*)",
       "has": [
         {
