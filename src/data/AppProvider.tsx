@@ -16,6 +16,8 @@ interface Ctx {
   sendOtp: (phone: string) => Promise<Result>
   verifyOtp: (phone: string, otp: string, profile?: { nickname?: string; consent?: boolean }) => Promise<Result>
   logout: () => Promise<void>
+  /** 회원 탈퇴 — 내 사진 파일을 지우고 계정과 모든 기록(예약·사진·댓글·응모·알림)을 삭제한 뒤 로그아웃 */
+  deleteAccount: () => Promise<Result>
   /** 닉네임 변경(중복·길이 검사) */
   updateNickname: (nickname: string) => Promise<Result>
   /** 가입 전 닉네임 중복 확인 */
@@ -253,6 +255,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return { ok: true }
   }
   const logout = async () => { await supabase.auth.signOut(); qc.removeQueries({ queryKey: ['mine'] }); qc.removeQueries({ queryKey: ['profile'] }) }
+  const deleteAccount: Ctx['deleteAccount'] = async () => {
+    if (!uid) return fail('AUTH_REQUIRED')
+    try {
+      // 저장소 파일은 DB 에서 직접 지울 수 없으므로(storage.protect_delete) 내 폴더(내 id)의 사진 파일을 먼저 Storage API 로 지운다
+      const { data: files } = await supabase.storage.from('photos').list(uid, { limit: 1000 })
+      if (files?.length) await supabase.storage.from('photos').remove(files.map((f) => `${uid}/${f.name}`))
+      await rpc('delete_my_account')
+      // 서버 계정이 이미 없으므로 이 기기 세션만 지운다
+      await supabase.auth.signOut({ scope: 'local' })
+      qc.removeQueries({ queryKey: ['mine'] }); qc.removeQueries({ queryKey: ['profile'] })
+      void qc.invalidateQueries({ queryKey: ['photos'] }); void qc.invalidateQueries({ queryKey: ['quotes'] })
+      return { ok: true }
+    } catch (e) { return fail(e) }
+  }
 
   // ---- 예약 -------------------------------------------------------------
   const bookSession: Ctx['bookSession'] = async (sessionId) => {
@@ -314,7 +330,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Ctx>(() => ({
     // ready: 세션 확인이 끝났고, 로그인 상태라면 프로필까지 한 번 받은 뒤 — 그 전에 화면이 '비로그인'으로 오판해 /login 으로 튕기지 않게
-    ready: ready && (!uid || profileQ.isFetched), user: uid ? profileQ.data ?? null : null, sendOtp, verifyOtp, logout, updateNickname, nicknameAvailable, signInWithProvider, signInWithNaver, completeNaver, linkProvider, startPhoneLink, verifyPhoneLink, identities,
+    ready: ready && (!uid || profileQ.isFetched), user: uid ? profileQ.data ?? null : null, sendOtp, verifyOtp, logout, deleteAccount, updateNickname, nicknameAvailable, signInWithProvider, signInWithNaver, completeNaver, linkProvider, startPhoneLink, verifyPhoneLink, identities,
     programs: programsQ.data ?? [], sessions: sessionsQ.data ?? [], bookings: mineQ.data?.bookings ?? [], bookSession, cancelBooking,
     slots: slotsQ.data ?? [], showerBookings: mineQ.data?.showerBookings ?? [], bookShower, cancelShower,
     parking: mineQ.data?.parking ?? null, saveParking,

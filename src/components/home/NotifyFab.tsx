@@ -13,7 +13,8 @@ import { enablePush, getPushState, type PushState } from '../../lib/push'
 // 알림 상태는 미리 읽어 둔다. 아이폰은 버튼을 누른 그 순간에 권한을 물어야 하기 때문
 const ON_MSG = '알림이 켜져 있어요. 새 일정이 정해지면 가장 먼저 알려드릴게요'
 
-export default function NotifyFab({ hidden = false }: { hidden?: boolean }) {
+// inline: 화면 아래 고정 대신 본문 안에 놓는 버튼(기획의도·예약 탭의 연기 안내용)
+export default function NotifyFab({ hidden = false, inline = false }: { hidden?: boolean; inline?: boolean }) {
   const { inApp } = useInstall()
   const { msg, show } = useToast()
   const [state, setState] = useState<PushState | null>(null)
@@ -44,6 +45,16 @@ export default function NotifyFab({ hidden = false }: { hidden?: boolean }) {
     if (r.ok) { setState('on'); show('알림을 켰어요. 새 일정이 정해지면 가장 먼저 알려드릴게요') }
     else show(r.error)
   }
+
+  if (inline) return (
+    <>
+      <button type="button" onClick={() => void click()} disabled={busy} className="btn-buy min-h-[48px] gap-2">
+        <Icon name="bell" size={20} />{busy ? '알림 켜는 중…' : '새 일정 알림 받기'}
+      </button>
+      <InstallSheet open={installOpen} onClose={() => setInstallOpen(false)} />
+      <Toast msg={msg} />
+    </>
+  )
 
   return (
     <>

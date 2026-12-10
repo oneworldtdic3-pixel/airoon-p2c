@@ -9,7 +9,12 @@ import { BottomSheet, SectionTitle, Toast } from '../components/ui'
 import SocialLinks from '../components/ui/SocialLinks'
 import PressNews from '../components/more/PressNews'
 import { RidgeGlyph, MoktakGlyph } from '../components/illust'
-import { SPONSOR_TIERS } from '../data/constants'
+import { EVENT_POSTPONED, SPONSOR_TIERS } from '../data/constants'
+
+// 연기 중(장소 미정)에는 홈 후원띠와 같이 '주최 하동 쌍계사'와 참여업체의 하동 쌍계사를 뺀다
+const MORE_TIERS = EVENT_POSTPONED
+  ? SPONSOR_TIERS.filter((t) => t.tier !== '주최').map((t) => ({ ...t, items: t.items.filter((it) => it.name !== '하동 쌍계사') })).filter((t) => t.items.length)
+  : SPONSOR_TIERS
 import { useApp } from '../data/AppProvider'
 import { useRequireAuth } from '../hooks/useRequireAuth'
 import { useToast } from '../hooks/useToast'
@@ -28,13 +33,24 @@ const guides = [
 export default function More() {
   const { hash } = useLocation()
   const nav = useNavigate()
-  const { user, logout, luckyEntered, enterLuckyDraw, identities, linkProvider, signInWithNaver, startPhoneLink, verifyPhoneLink } = useApp()
+  const { user, logout, deleteAccount, luckyEntered, enterLuckyDraw, identities, linkProvider, signInWithNaver, startPhoneLink, verifyPhoneLink } = useApp()
   const [sp, setSp] = useSearchParams()
   const [phoneSheet, setPhoneSheet] = useState(false)
   const [lp, setLp] = useState({ phone: '', otp: '', sent: false, busy: false })
   const lpCooldown = useCooldown(60)
   const [installSheet, setInstallSheet] = useState(false)
   const [nickOpen, setNickOpen] = useState(false)
+  const [delOpen, setDelOpen] = useState(false)
+  const [delBusy, setDelBusy] = useState(false)
+  const doDelete = async () => {
+    setDelBusy(true)
+    const r = await deleteAccount()
+    setDelBusy(false)
+    if (!r.ok) return show(r.error)
+    setDelOpen(false)
+    show('탈퇴했습니다. 그동안 함께해 주셔서 고맙습니다')
+    nav('/', { replace: true })
+  }
   const { installed } = useInstall()
   const requireAuth = useRequireAuth()
   const { msg, show } = useToast()
@@ -122,6 +138,7 @@ export default function More() {
                 </li>
               ))}
             </ul>
+            <button type="button" onClick={() => setDelOpen(true)} className="mt-2 inline-flex min-h-[44px] items-center text-[13px] font-semibold text-gray-500 underline underline-offset-2">회원 탈퇴</button>
           </section>
         )}
 
@@ -139,16 +156,20 @@ export default function More() {
 
         <section className="pt-8">
           <SectionTitle eyebrow="Follow">산사캠프 소식</SectionTitle>
-          <p className="-mt-2 mb-4 text-[13px] text-sub">라인업과 현장 소식은 SNS에 먼저 올라오고, 언론 보도는 아래에 모아 둡니다.</p>
+          <p className="-mt-2 mb-4 text-[13px] text-sub">{EVENT_POSTPONED ? '새 일정과 소식은 SNS와 앱 알림으로 먼저 알려드려요.' : '라인업과 현장 소식은 SNS에 먼저 올라오고, 언론 보도는 아래에 모아 둡니다.'}</p>
           <SocialLinks />
-          <PressNews />
+          {/* 연기 중에는 옛 행사 기사·약도·럭키드로우를 끈다 (지우지 않고 숨김) */}
+          {!EVENT_POSTPONED && <PressNews />}
         </section>
 
+        {!EVENT_POSTPONED && (
         <section id="map" className="scroll-mt-4 pt-10">
           <SectionTitle eyebrow="Map">행사장 약도</SectionTitle>
           <EventMap />
         </section>
+        )}
 
+        {!EVENT_POSTPONED && (
         <section className="relative mt-10 overflow-hidden rounded-tile bg-sun p-5">
           <MoktakGlyph className="absolute -right-3 -bottom-3 w-28 opacity-60" />
           <p className="eyebrow text-ink/60">Lucky draw</p>
@@ -162,11 +183,13 @@ export default function More() {
             {luckyEntered ? '응모 완료' : '응모하기'}
           </button>
         </section>
+        )}
 
         <section className="pt-12">
           <SectionTitle eyebrow="Rules">세 가지 약속</SectionTitle>
           <ol>
-            {guides.map(([t, b], i) => (
+            {/* 연기 중에는 예약 탭 주차장을 가리키는 4번(주차 사전등록)을 빼고 제목대로 세 가지만 */}
+            {(EVENT_POSTPONED ? guides.slice(0, 3) : guides).map(([t, b], i) => (
               <li key={t} className="flex gap-4 border-t hairline py-5 first:border-t-0">
                 <span className="tnum text-[22px] font-extrabold leading-none text-deep">0{i + 1}</span>
                 <div>
@@ -181,7 +204,7 @@ export default function More() {
         <section className="pt-10">
           <SectionTitle eyebrow="Sponsors">함께하는 곳</SectionTitle>
           <dl className="space-y-4 border-t hairline pt-5">
-            {SPONSOR_TIERS.map(({ tier, items }) => (
+            {MORE_TIERS.map(({ tier, items }) => (
               <div key={tier} className="flex items-center gap-4">
                 <dt className="eyebrow w-14 shrink-0 whitespace-pre-line leading-[1.35]">{tier}</dt>
                 <dd className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -222,6 +245,20 @@ export default function More() {
             </div>
           )}
         </form>
+      </BottomSheet>
+      <BottomSheet open={delOpen} onClose={() => !delBusy && setDelOpen(false)} title="회원 탈퇴">
+        <p className="text-[14px] leading-relaxed text-ink/85">탈퇴하면 아래 정보가 바로 삭제되고 되돌릴 수 없습니다.</p>
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px] text-sub">
+          <li>닉네임, 휴대폰 번호, 연결된 카카오·구글·네이버 로그인</li>
+          <li>프로그램·샤워실·주차 예약 내역</li>
+          <li>올린 사진, 좋아요, 댓글, 한 줄 문구</li>
+          <li>알림 수신 설정과 이벤트 응모 기록</li>
+        </ul>
+        <p className="mt-3 text-[12.5px] text-sub">네이버 스마트스토어에서 산 입장권 주문은 스마트스토어에서 따로 관리됩니다.</p>
+        <div className="mt-6 flex gap-2">
+          <button type="button" onClick={() => setDelOpen(false)} disabled={delBusy} className="btn-ghost flex-1">취소</button>
+          <button type="button" onClick={() => void doDelete()} disabled={delBusy} className="btn flex-1 !bg-[#D93025]">{delBusy ? '삭제 중…' : '탈퇴하기'}</button>
+        </div>
       </BottomSheet>
       <InstallSheet open={installSheet} onClose={() => setInstallSheet(false)} />
       <NicknameSheet open={nickOpen} onClose={() => setNickOpen(false)} onDone={() => show('닉네임을 바꿨습니다')} />
