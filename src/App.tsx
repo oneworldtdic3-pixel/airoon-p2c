@@ -12,7 +12,7 @@ import Notifications from './pages/Notifications'
 import More from './pages/More'
 import Login from './pages/Login'
 import Admin from './pages/admin/Admin'
-import { Privacy, Terms } from './pages/legal/Legal'
+import { DeleteAccount, Privacy, Terms } from './pages/legal/Legal'
 
 export default function App() {
   // 네이버 전환추적 PV: 첫 페이지는 index.html 공통 스크립트가 보내고, 이후 라우트 이동마다 보낸다
@@ -35,6 +35,7 @@ export default function App() {
         <Route path="admin" element={<Admin />} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="terms" element={<Terms />} />
+        <Route path="delete-account" element={<DeleteAccount />} />
         <Route path="sponsor/buddhz" element={<SponsorBuddhz />} />
         <Route path="about" element={<About />} />
         <Route path="go" element={<GoExternal />} />
