@@ -27,7 +27,7 @@ export default function AppShell() {
   useEffect(() => { void syncPush() }, [user?.id])
   // 내 사진 댓글 등 '내 소식'에 안 읽은 게 있으면 알림 탭에 빨간 점
   const { unread } = useMyNotifications({ subscribe: true })
-  const hideTabs = pathname === '/login' || pathname.startsWith('/admin') || pathname === '/privacy' || pathname === '/terms' || pathname.startsWith('/sponsor/') || pathname === '/about' || pathname === '/go'
+  const hideTabs = pathname === '/login' || pathname.startsWith('/admin') || pathname === '/privacy' || pathname === '/terms' || pathname === '/delete-account' || pathname.startsWith('/sponsor/') || pathname === '/about' || pathname === '/go'
   return (
     <div className="mx-auto min-h-dvh w-full max-w-[430px] overflow-x-clip bg-white">
       <main className={hideTabs ? '' : 'pb-[calc(76px+env(safe-area-inset-bottom))]'}>
