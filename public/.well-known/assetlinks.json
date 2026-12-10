@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.sansacamp.app",
+        "sha256_cert_fingerprints": ["E1:89:FF:A8:A2:B8:96:58:44:C7:CC:4A:69:96:2F:67:C7:E4:6B:31:01:0C:A7:CF:AA:0C:15:05:67:60:DB:0A"]
+      }
+    }]
