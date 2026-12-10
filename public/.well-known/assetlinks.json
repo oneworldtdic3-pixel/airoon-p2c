@@ -3,6 +3,9 @@
       "target": {
         "namespace": "android_app",
         "package_name": "com.sansacamp.app",
-        "sha256_cert_fingerprints": ["E1:89:FF:A8:A2:B8:96:58:44:C7:CC:4A:69:96:2F:67:C7:E4:6B:31:01:0C:A7:CF:AA:0C:15:05:67:60:DB:0A"]
+        "sha256_cert_fingerprints": [
+          "94:FC:F4:9F:27:CC:0F:04:4C:72:C7:92:2B:BD:EB:05:C4:E7:5A:B2:EF:21:5C:2B:FC:54:0C:34:73:8B:93:09",
+          "E1:89:FF:A8:A2:B8:96:58:44:C7:CC:4A:69:96:2F:67:C7:E4:6B:31:01:0C:A7:CF:AA:0C:15:05:67:60:DB:0A"
+        ]
       }
     }]
