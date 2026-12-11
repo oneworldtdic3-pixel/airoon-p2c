@@ -19,6 +19,11 @@ const MESSAGES: Record<string, string> = {
   QUOTE_LENGTH: '문구는 2자 이상 40자 이하로 적어 주세요',
   ALREADY_ENTERED: '이미 응모했습니다',
   FORBIDDEN: '권한이 없습니다',
+  REPORT_OWN: '내 게시물은 신고할 수 없습니다',
+  REPORT_TARGET_NOT_FOUND: '이미 삭제된 게시물입니다',
+  REPORT_INVALID: '신고 이유를 골라 주세요',
+  BLOCK_SELF: '나 자신은 차단할 수 없습니다',
+  BLOCK_NOT_FOUND: '이미 탈퇴한 사용자입니다',
   // 캠핑 사이트 배정
   ORDER_NOT_FOUND: '예매번호를 찾을 수 없습니다. 스마트스토어 주문번호를 확인해 주세요',
   ORDER_PHONE_MISMATCH: '예매한 분의 연락처 뒷 4자리가 맞지 않습니다',
