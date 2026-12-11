@@ -6,13 +6,15 @@ import { toMessage } from '../../data/errors'
 import { timeAgo } from '../../lib/format'
 import { useRequireAuth } from '../../hooks/useRequireAuth'
 import Icon from '../ui/Icon'
+import { useBlocks, type ReportTarget } from '../../data/moderation'
 
-type Comment = { id: string; photo_id: string; user_id: string; body: string; created_at: string; profiles: { nickname: string } | null }
+type Comment = { id: string; photo_id: string; user_id: string; body: string; created_at: string; is_hidden?: boolean; profiles: { nickname: string } | null }
 const MAX = 300
 
 /** 사진 뷰어 안의 댓글 목록 + 입력. Realtime(photo_comments) 로 다른 사람 댓글이 바로 붙는다. */
-export default function PhotoComments({ photoId, toast }: { photoId: string; toast: (m: string) => void }) {
+export default function PhotoComments({ photoId, toast, onReport }: { photoId: string; toast: (m: string) => void; onReport?: (t: ReportTarget) => void }) {
   const { user } = useApp()
+  const blocks = useBlocks(user?.id ?? null)
   const qc = useQueryClient()
   const requireAuth = useRequireAuth()
   const [text, setText] = useState('')
@@ -54,7 +56,8 @@ export default function PhotoComments({ photoId, toast }: { photoId: string; toa
     qc.setQueryData<Comment[]>(['comments', photoId], (prev) => (prev ?? []).filter((c) => c.id !== id))
   }
 
-  const list = q.data ?? []
+  // 내가 차단한 사람의 댓글은 뺀다
+  const list = (q.data ?? []).filter((c) => user?.is_admin || !blocks.ids.has(c.user_id))
   return (
     <section className="mt-5 border-t hairline pt-4">
       <p className="eyebrow mb-2">댓글 {list.length ? <span className="tnum text-deep">{list.length}</span> : null}</p>
@@ -68,7 +71,11 @@ export default function PhotoComments({ photoId, toast }: { photoId: string; toa
               <li key={c.id} className="flex items-start gap-2.5">
                 <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-mint text-[12px] font-extrabold text-deep">{(c.profiles?.nickname ?? '산')[0]}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[12px] text-sub"><span className="font-bold text-ink">{c.profiles?.nickname ?? '산사러'}</span> · <span className="tnum">{timeAgo(c.created_at)}</span></p>
+                  <p className="text-[12px] text-sub"><span className="font-bold text-ink">{c.profiles?.nickname ?? '산사러'}</span> · <span className="tnum">{timeAgo(c.created_at)}</span>{c.is_hidden ? ' · 숨김' : ''}
+                    {!mine && onReport && (
+                      <button type="button" onClick={() => requireAuth(() => onReport({ type: 'comment', id: c.id, userId: c.user_id }))} className="ml-1.5 font-semibold text-gray-500 underline underline-offset-2">신고</button>
+                    )}
+                  </p>
                   <p className="mt-0.5 whitespace-pre-wrap break-words text-[14px] leading-snug">{c.body}</p>
                 </div>
                 {(mine || user?.is_admin) && (
