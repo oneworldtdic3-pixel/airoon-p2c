@@ -5,6 +5,7 @@ import { supabase, photoUrl } from '../lib/supabase'
 import { shrinkImage } from '../lib/image'
 import { resolveSeedArt } from './art'
 import { toMessage } from './errors'
+import { useBlocks } from './moderation'
 import type { AppNotification, Banner, Booking, ParkingBooking, Photo, Profile, Program, ProgramSession, ShowerBooking, ShowerSlot, SpotTag } from './types'
 
 export type Result = { ok: true } | { ok: false; error: string }
@@ -126,6 +127,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       })) as Photo[]
     },
   })
+  // 내가 차단한 사람의 사진은 목록에서 뺀다 (관리자는 전부 본다)
+  const blocks = useBlocks(uid)
+  const blockKey = blocks.list.map((b) => b.blocked_id).join(',')
+  const photos = useMemo(() => {
+    const all = photosQ.data ?? []
+    if (!blockKey || profileQ.data?.is_admin) return all
+    const ids = new Set(blockKey.split(','))
+    return all.filter((p) => !ids.has(p.user_id))
+  }, [photosQ.data, blockKey, profileQ.data?.is_admin])
   const mineQ = useQuery({
     queryKey: ['mine', uid],
     enabled: !!uid,
@@ -334,12 +344,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     programs: programsQ.data ?? [], sessions: sessionsQ.data ?? [], bookings: mineQ.data?.bookings ?? [], bookSession, cancelBooking,
     slots: slotsQ.data ?? [], showerBookings: mineQ.data?.showerBookings ?? [], bookShower, cancelShower,
     parking: mineQ.data?.parking ?? null, saveParking,
-    photos: photosQ.data ?? [], likedIds: mineQ.data?.likedIds ?? new Set(), toggleLike, uploadPhoto,
+    photos, likedIds: mineQ.data?.likedIds ?? new Set(), toggleLike, uploadPhoto,
     notifications: notiQ.data ?? [], banners: bannersQ.data ?? [],
     consent: profileQ.data?.kakao_alimtalk_consent ?? false, setConsent,
     luckyEntered: mineQ.data?.luckyEntered ?? false, enterLuckyDraw,
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [ready, uid, identities, profileQ.data, profileQ.isFetched, programsQ.data, sessionsQ.data, slotsQ.data, notiQ.data, bannersQ.data, photosQ.data, mineQ.data])
+  }), [ready, uid, identities, profileQ.data, profileQ.isFetched, programsQ.data, sessionsQ.data, slotsQ.data, notiQ.data, bannersQ.data, photos, mineQ.data])
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>
 }

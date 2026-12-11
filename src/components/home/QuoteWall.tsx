@@ -6,6 +6,8 @@ import { toMessage } from '../../data/errors'
 import { useRequireAuth } from '../../hooks/useRequireAuth'
 import { BottomSheet } from '../ui'
 import Icon from '../ui/Icon'
+import ReportSheet from '../ReportSheet'
+import { useBlocks, type ReportTarget } from '../../data/moderation'
 
 export type Quote = { id: string; user_id: string; body: string; likes_count: number; is_hidden: boolean; created_at: string; profiles: { nickname: string } | null }
 const MAX = 40
@@ -14,6 +16,7 @@ const MAX = 40
 export function useQuotes() {
   const { user } = useApp()
   const qc = useQueryClient()
+  const blocks = useBlocks(user?.id ?? null)
   const q = useQuery({
     queryKey: ['quotes'],
     staleTime: 0,
@@ -30,7 +33,9 @@ export function useQuotes() {
     queryFn: async () => new Set((((await supabase.from('quote_likes').select('quote_id').eq('user_id', user!.id).eq('active', true)).data ?? []) as { quote_id: string }[]).map((x) => x.quote_id)),
   })
   // 실시간 갱신은 AppProvider 의 공용 채널(quotes 테이블)이 담당한다 — 훅을 여러 곳에서 써도 채널이 중복되지 않게
-  const visible = (q.data ?? []).filter((x) => !x.is_hidden)
+  // 내가 차단한 사람의 문구는 뺀다 (관리자는 전부 본다)
+  const all = (q.data ?? []).filter((x) => user?.is_admin || !blocks.ids.has(x.user_id))
+  const visible = all.filter((x) => !x.is_hidden)
   const top = visible.find((x) => x.likes_count > 0) ?? visible[0] ?? null
   const mine = user ? (q.data ?? []).find((x) => x.user_id === user.id) ?? null : null
   const likedIds = liked.data ?? new Set<string>()
@@ -55,7 +60,7 @@ export function useQuotes() {
     await qc.invalidateQueries({ queryKey: ['quotes'] })
     return null
   }
-  return { list: q.data ?? [], visible, top, mine, likedIds, toggle, save, hide, loading: q.isLoading }
+  return { list: all, visible, top, mine, likedIds, toggle, save, hide, loading: q.isLoading }
 }
 
 export default function QuoteSheet({ open, onClose, toast }: { open: boolean; onClose: () => void; toast: (m: string) => void }) {
@@ -64,6 +69,7 @@ export default function QuoteSheet({ open, onClose, toast }: { open: boolean; on
   const { list, mine, likedIds, toggle, save, hide } = useQuotes()
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
+  const [report, setReport] = useState<ReportTarget | null>(null)
   useEffect(() => { if (open) setText(mine?.body ?? '') }, [open, mine?.body])
 
   const submit = async () => {
@@ -76,6 +82,7 @@ export default function QuoteSheet({ open, onClose, toast }: { open: boolean; on
   }
 
   return (
+    <>
     <BottomSheet open={open} onClose={onClose} title="산사에서 한 줄">
       <p className="text-[13px] leading-relaxed text-sub">이번 가을 산사에 대한 마음을 한 줄로 남겨 주세요. 좋아요를 가장 많이 받은 문구가 앱 맨 위에 걸립니다. 1인 1문구, 다시 쓰면 바뀝니다.</p>
       <form className="mt-4" onSubmit={(e) => { e.preventDefault(); requireAuth(() => { void submit() }) }}>
@@ -103,7 +110,11 @@ export default function QuoteSheet({ open, onClose, toast }: { open: boolean; on
                 <span className={`tnum min-w-[1.4em] shrink-0 text-[12px] font-extrabold ${i === 0 ? 'text-ember' : 'text-gray-500'}`}>{i + 1}</span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[15px] font-bold leading-snug">{qt.body}</p>
-                  <p className="text-[12px] text-sub">{qt.profiles?.nickname ?? '산사러'}{qt.user_id === user?.id ? ' · 내 문구' : ''}{qt.is_hidden ? ' · 숨김' : ''}</p>
+                  <p className="text-[12px] text-sub">{qt.profiles?.nickname ?? '산사러'}{qt.user_id === user?.id ? ' · 내 문구' : ''}{qt.is_hidden ? ' · 숨김' : ''}
+                    {qt.user_id !== user?.id && (
+                      <button type="button" onClick={() => requireAuth(() => setReport({ type: 'quote', id: qt.id, userId: qt.user_id }))} className="ml-1.5 font-semibold text-gray-500 underline underline-offset-2">신고</button>
+                    )}
+                  </p>
                 </div>
                 {user?.is_admin && (
                   <button type="button" onClick={async () => { const e = await hide(qt.id, !qt.is_hidden); if (e) toast(e) }} className="shrink-0 text-[12px] font-bold text-sub underline">{qt.is_hidden ? '공개' : '숨김'}</button>
@@ -119,5 +130,7 @@ export default function QuoteSheet({ open, onClose, toast }: { open: boolean; on
         <p className="py-3 text-[13px] text-sub">아직 올라온 문구가 없어요. 첫 문구의 주인공이 되어 보세요.</p>
       )}
     </BottomSheet>
+    <ReportSheet target={report} onClose={() => setReport(null)} toast={toast} />
+    </>
   )
 }
