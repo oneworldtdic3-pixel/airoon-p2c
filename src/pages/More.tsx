@@ -22,6 +22,7 @@ import { fmtPhone } from '../lib/format'
 import { toMessage } from '../data/errors'
 import { DEFAULT_NICK, NicknameSheet } from '../components/NicknameSheet'
 import { KakaoChatCard } from '../components/KakaoChat'
+import { useBlocks } from '../data/moderation'
 
 const guides = [
   ['화기 전면 금지, 취사 없음', '라이터·버너·향초처럼 불을 쓰는 물품은 가져올 수 없습니다. 식사는 공양간과 산사장터에서.'],
@@ -42,6 +43,7 @@ export default function More() {
   const [nickOpen, setNickOpen] = useState(false)
   const [delOpen, setDelOpen] = useState(false)
   const [delBusy, setDelBusy] = useState(false)
+  const blocks = useBlocks(user?.id ?? null)
   const doDelete = async () => {
     setDelBusy(true)
     const r = await deleteAccount()
@@ -138,6 +140,19 @@ export default function More() {
                 </li>
               ))}
             </ul>
+            <p className="eyebrow mb-2 mt-6">차단한 사용자 {blocks.list.length ? <span className="tnum text-deep">{blocks.list.length}</span> : null}</p>
+            {blocks.list.length ? (
+              <ul className="divide-y hairline border-y">
+                {blocks.list.map((b) => (
+                  <li key={b.blocked_id} className="flex items-center gap-3 py-3">
+                    <p className="min-w-0 flex-1 truncate text-[15px] font-bold">{b.nickname}</p>
+                    <button type="button" onClick={async () => { const e = await blocks.unblock(b.blocked_id); show(e ?? '차단을 풀었습니다') }} className="btn-ghost !py-2 !text-[13px]">차단 해제</button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[13px] text-sub">차단한 사람이 없어요. 사진·댓글·문구의 ‘신고’에서 차단할 수 있어요.</p>
+            )}
             <button type="button" onClick={() => setDelOpen(true)} className="mt-2 inline-flex min-h-[44px] items-center text-[13px] font-semibold text-gray-500 underline underline-offset-2">회원 탈퇴</button>
           </section>
         )}
