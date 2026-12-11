@@ -4,7 +4,7 @@ import { useApp } from '../data/AppProvider'
 import { REPORT_REASONS, reportContent, useBlocks, type ReportReason, type ReportTarget } from '../data/moderation'
 import { BottomSheet } from './ui'
 
-const NAMES = { photo: '사진', comment: '댓글', quote: '문구' } as const
+const NAMES = { photo: '사진을', comment: '댓글을', quote: '문구를' } as const
 
 /** 신고·차단 시트. 사진 시트 위에 겹쳐 뜨도록 body 로 포털 */
 export default function ReportSheet({ target, onClose, toast }: { target: ReportTarget | null; onClose: () => void; toast: (m: string) => void }) {
@@ -13,7 +13,8 @@ export default function ReportSheet({ target, onClose, toast }: { target: Report
   const [reason, setReason] = useState<ReportReason | null>(null)
   const [detail, setDetail] = useState('')
   const [busy, setBusy] = useState(false)
-  useEffect(() => { if (target) { setReason(null); setDetail('') } }, [target])
+  const [confirmBlock, setConfirmBlock] = useState(false)
+  useEffect(() => { if (target) { setReason(null); setDetail(''); setConfirmBlock(false) } }, [target])
   if (!target) return null
   const name = NAMES[target.type]
   const blocked = ids.has(target.userId)
@@ -28,7 +29,6 @@ export default function ReportSheet({ target, onClose, toast }: { target: Report
     toast('신고를 접수했어요. 운영진이 확인한 뒤 조치합니다')
   }
   const doBlock = async () => {
-    if (!window.confirm('이 사람을 차단할까요?\n차단하면 이 사람의 사진·댓글·문구가 내 화면에 보이지 않아요. 더보기 → 차단한 사용자에서 풀 수 있어요.')) return
     setBusy(true)
     const err = await block(target.userId)
     setBusy(false)
@@ -39,7 +39,7 @@ export default function ReportSheet({ target, onClose, toast }: { target: Report
 
   return createPortal(
     <BottomSheet open onClose={() => !busy && onClose()} title="신고·차단">
-      <p className="eyebrow mb-2">이 {name}을 신고하는 이유</p>
+      <p className="eyebrow mb-2">이 {name} 신고하는 이유</p>
       <ul className="divide-y hairline border-y" role="radiogroup" aria-label="신고 이유">
         {REPORT_REASONS.map((r) => (
           <li key={r.value}>
@@ -62,8 +62,17 @@ export default function ReportSheet({ target, onClose, toast }: { target: Report
 
       <div className="mt-6 border-t hairline pt-4">
         <p className="text-[15px] font-bold">이 사람 차단</p>
-        <p className="mt-1 text-[13px] leading-relaxed text-sub">차단하면 이 사람의 사진·댓글·문구가 내 화면에 보이지 않아요.</p>
-        <button type="button" disabled={busy || blocked} onClick={() => void doBlock()} className="btn-ghost mt-3 w-full !text-red-500">{blocked ? '이미 차단한 사람이에요' : '차단하기'}</button>
+        <p className="mt-1 text-[13px] leading-relaxed text-sub">차단하면 이 사람의 사진·댓글·문구가 내 화면에 보이지 않아요. 더보기 → 차단한 사용자에서 언제든 풀 수 있어요.</p>
+        {blocked ? (
+          <button type="button" disabled className="btn-ghost mt-3 w-full">이미 차단한 사람이에요</button>
+        ) : confirmBlock ? (
+          <div className="mt-3 flex gap-2">
+            <button type="button" disabled={busy} onClick={() => setConfirmBlock(false)} className="btn-ghost flex-1">취소</button>
+            <button type="button" disabled={busy} onClick={() => void doBlock()} className="btn flex-1 !bg-red-500 !bg-none">{busy ? '…' : '차단 확정'}</button>
+          </div>
+        ) : (
+          <button type="button" disabled={busy} onClick={() => setConfirmBlock(true)} className="btn-ghost mt-3 w-full !text-red-500">차단하기</button>
+        )}
       </div>
     </BottomSheet>,
     document.body,
